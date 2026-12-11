@@ -4,7 +4,7 @@
   "description": "Pay-per-call API serving live Base mainnet gas data, gated with the x402 payment protocol.",
   "main": "src/server.js",
   "scripts": {
-    "start": "node src/server.js",
+    "start": "node --max-semi-space-size=1 --max-old-space-size=96 src/server.js",
     "dev": "node --watch src/server.js",
     "buyer": "node src/buyer.js",
     "test": "node --test test/*.test.js"

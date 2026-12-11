@@ -1,0 +1,6 @@
+{
+  "$schema": "https://railway.com/railway.schema.json",
+  "deploy": {
+    "startCommand": "node --max-semi-space-size=1 --max-old-space-size=96 src/server.js"
+  }
+}

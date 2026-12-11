@@ -92,6 +92,8 @@ curl https://base-gas-x402-production.up.railway.app/health
 curl -i https://base-gas-x402-production.up.railway.app/gas
 ```
 
+On Railway, `railway.json` starts `node` directly instead of `npm start`, so no npm wrapper stays resident (~55 MB saved); `--max-semi-space-size=1` shrinks V8's young generation and `--max-old-space-size=96` caps the heap at 96 MB.
+
 ## curl example: the 402 challenge
 
 Calling the paid endpoint without payment returns a `402` and the payment
