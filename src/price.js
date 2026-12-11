@@ -1,5 +1,5 @@
 import { createPublicClient, http, formatEther } from "viem";
-import { base } from "viem/chains";
+import { base } from "./chains.js";
 import { cached } from "./cache.js";
 
 /**

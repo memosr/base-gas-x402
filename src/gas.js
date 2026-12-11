@@ -1,5 +1,5 @@
 import { createPublicClient, http, formatGwei, formatEther } from "viem";
-import { base } from "viem/chains";
+import { base } from "./chains.js";
 import { cached, RPC_CACHE_MS } from "./cache.js";
 import { getEthUsd, weiToUsd, ethUsdBlock } from "./price.js";
 
