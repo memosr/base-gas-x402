@@ -160,14 +160,16 @@ app.get("/health", (req, res) => {
   });
 });
 
-// --- AgentCharts claim file ---------------------------------------------
+// --- Directory claim files (AgentCharts, x402-list) ---------------------
 // Free, before the paywall. Read per request so a redeploy with a new proof
 // is the only change needed. Unset (or blank) falls through to the JSON 404.
-app.get("/.well-known/agentcharts.txt", (_req, res, next) => {
-  const proof = process.env.AGENTCHARTS_PROOF?.trim();
+const claimFile = (envVar) => (_req, res, next) => {
+  const proof = process.env[envVar]?.trim();
   if (!proof) return next();
   res.type("text/plain").send(proof);
-});
+};
+app.get("/.well-known/agentcharts.txt", claimFile("AGENTCHARTS_PROOF"));
+app.get("/.well-known/x402list.txt", claimFile("X402LIST_PROOF"));
 
 // JSON service description for programmatic clients (was previously at GET /).
 app.get("/info", (_req, res) => {
