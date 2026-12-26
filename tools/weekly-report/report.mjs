@@ -62,12 +62,26 @@ export function analyze(samples) {
   };
 }
 
+/**
+ * What a typical swap cost on average over the week, in dollars.
+ * @param {number} avgGwei the week's average gasPrice
+ * @param {string | number | null | undefined} ethUsd current ETH price, applied to the whole
+ *   week; the API sends it as a string ("2650.12")
+ * @returns {string | null} null without a usable ETH price
+ */
+export function averageSwapUsd(avgGwei, ethUsd) {
+  const price = Number(ethUsd);
+  if (!Number.isFinite(price) || price <= 0) return null;
+  const usd = avgGwei * 1e-9 * SWAP_GAS * price;
+  return usd.toFixed(usd < 0.01 ? 6 : 4);
+}
+
 const day = (iso) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
 const hm = (iso) => new Date(iso).toISOString().slice(11, 16);
 const pct = (n) => (n >= 10 ? n.toFixed(0) : n.toFixed(1));
 
 /** The post, kept under X's 280 characters. */
-export function postText(a, swapUsd) {
+export function postText(a, avgSwapUsd) {
   const lines = [
     `Base gas, ${day(a.from)} to ${day(a.to)} (UTC):`,
     "",
@@ -75,11 +89,11 @@ export function postText(a, swapUsd) {
     `• Average week ran ${pct(a.aboveFloorPercent)}% above the floor`,
   ];
   if (a.biggest) {
-    lines.push(`• Biggest spike: ${a.biggest.multiple.toFixed(1)}x on ${day(a.biggest.peakAt)} ${hm(a.biggest.peakAt)}, ~${a.biggest.minutes} min`);
+    lines.push(`• Biggest spike: peaked at ${a.biggest.multiple.toFixed(1)}x on ${day(a.biggest.peakAt)} ${hm(a.biggest.peakAt)}, elevated ~${a.biggest.minutes} min`);
   } else {
     lines.push("• No spike above 5% all week");
   }
-  if (swapUsd) lines.push(`• A swap costs about $${swapUsd}`);
+  if (avgSwapUsd) lines.push(`• Average swap cost: ~$${avgSwapUsd}`);
   lines.push("", "Data: base-gas-x402.vercel.app");
   let text = lines.join("\n");
   if (text.length > 280) text = text.replace(/\n\nData: .*$/, "");
@@ -157,18 +171,19 @@ async function buy() {
   };
   const history = await get("/gas/history?hours=168");
   const gas = await get(`/gas?gasLimit=${SWAP_GAS}`).catch(() => null);
-  return { history, swapUsd: gas?.estimatedTransferCost?.usd ?? null };
+  return { history, ethUsd: gas?.ethUsd?.price ?? null };
 }
 
 async function main() {
   const i = process.argv.indexOf("--input");
-  const { history, swapUsd } =
-    i > 0 ? { history: JSON.parse(readFileSync(process.argv[i + 1], "utf8")), swapUsd: null } : await buy();
+  const { history, ethUsd } =
+    i > 0 ? { history: JSON.parse(readFileSync(process.argv[i + 1], "utf8")), ethUsd: null } : await buy();
 
   const samples = (history.samples ?? []).filter((s) => Number.isFinite(s.gasPrice));
   const a = analyze(samples);
   const svg = renderSvg(samples, a);
-  const text = postText(a, swapUsd);
+  const avgSwapUsd = averageSwapUsd(a.avg, ethUsd);
+  const text = postText(a, avgSwapUsd);
 
   const { Resvg } = await import("@resvg/resvg-js");
   const png = new Resvg(svg, { font: { loadSystemFonts: true, defaultFontFamily: "Helvetica" } }).render().asPng();
@@ -178,7 +193,7 @@ async function main() {
   const stamp = a.to.slice(0, 10);
   writeFileSync(join(out, `report-${stamp}.png`), png);
   writeFileSync(join(out, `report-${stamp}.txt`), `${text}\n`);
-  writeFileSync(join(out, `report-${stamp}.json`), `${JSON.stringify({ ...a, swapUsd }, null, 2)}\n`);
+  writeFileSync(join(out, `report-${stamp}.json`), `${JSON.stringify({ ...a, ethUsd, avgSwapUsd }, null, 2)}\n`);
 
   console.log(`${text}\n\n(${text.length} chars)\nSaved to ${join(out, `report-${stamp}.png`)}`);
 }

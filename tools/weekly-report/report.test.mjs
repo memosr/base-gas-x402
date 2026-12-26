@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { analyze, postText, renderSvg } from "./report.mjs";
+import { analyze, averageSwapUsd, postText, renderSvg } from "./report.mjs";
 
 // A week on the 0.006 gwei floor with one 25-minute spike to 0.0499 and one
 // single 5-minute blip, shaped like the real week of Oct 11 to 18.
@@ -25,11 +25,27 @@ test("finds the floor, the share on it and each spike", () => {
 });
 
 test("post fits in one X post and states the facts", () => {
-  const text = postText(analyze(week()), "0.0026");
+  const text = postText(analyze(week()), "0.002607");
   assert.ok(text.length <= 280, `${text.length} chars`);
-  assert.match(text, /8\.3x/);
-  assert.match(text, /\$0\.0026/);
+  assert.match(text, /^• Biggest spike: peaked at 8\.3x on Oct 15 00:00, elevated ~25 min$/m);
+  assert.match(text, /^• Average swap cost: ~\$0\.002607$/m);
   assert.match(text, /0\.006 gwei floor/);
+});
+
+test("swap cost is the week's average gas price x 180000 gas x ETH/USD", () => {
+  // Half the week at 0.006 gwei, half at 0.010: average 0.008 gwei.
+  const samples = week().map((s, i) => ({ ...s, gasPrice: i % 2 ? 0.01 : 0.006 }));
+  const a = analyze(samples);
+  // 0.008e-9 ETH x 180000 x $2500 = $0.0036. The API sends the price as a string.
+  assert.equal(averageSwapUsd(a.avg, "2500.00"), "0.003600");
+});
+
+test("no ETH price means no swap cost line", () => {
+  const a = analyze(week());
+  for (const missing of [null, undefined, "", "n/a", 0]) {
+    assert.equal(averageSwapUsd(a.avg, missing), null);
+    assert.doesNotMatch(postText(a, averageSwapUsd(a.avg, missing)), /swap/i);
+  }
 });
 
 test("a flat week says so instead of inventing a spike", () => {
